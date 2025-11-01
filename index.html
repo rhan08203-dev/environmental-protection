@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>碳减排计算器（纸张 & 水瓶）</title>
+  <style>
+    body {
+      font-family: "Noto Sans SC", -apple-system, system-ui, sans-serif;
+      background: #f4fbf6;
+      color: #1b5e20;
+      padding: 32px;
+      line-height: 1.6;
+    }
+    .card {
+      max-width: 720px;
+      margin: 0 auto;
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+      padding: 24px;
+    }
+    h1 {
+      margin: 0 0 12px;
+      font-size: 24px;
+      color: #2e7d32;
+    }
+    .row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin: 12px 0;
+    }
+    label { font-weight: 600; }
+    input[type="number"] {
+      width: 140px;
+      padding: 10px;
+      border: 1px solid #c8e6c9;
+      border-radius: 10px;
+      text-align: center;
+      font-size: 16px;
+    }
+    button {
+      background: #2e7d32;
+      color: white;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    button:hover { background: #1b5e20; }
+    .error { color: #e53935; margin-top: 6px; display: none; }
+    .result {
+      margin-top: 20px;
+      padding: 16px;
+      background: #e8f5e9;
+      border-radius: 12px;
+      font-size: 18px;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: #1b5e20;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #c8e6c9;
+      margin: 14px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>♻️ 碳减排计算器</h1>
+
+    <div class="row">
+      <label>我回收了</label>
+      <input id="x" type="number" inputmode="numeric" min="0" step="1" placeholder="x（张）" />
+      <label>张废纸，</label>
+      <input id="y" type="number" inputmode="numeric" min="0" step="1" placeholder="y（个）" />
+      <label>个水瓶。</label>
+    </div>
+
+    <div class="row">
+      <button id="calc">计算</button>
+      <div id="err" class="error">x 和 y 必须为非负数。</div>
+    </div>
+
+    <div id="out" class="result" style="display:none"></div>
+  </div>
+
+  <script>
+    const PAPER_DIFF_G_PER_SHEET = 8;    // 每张A4纸少排放(g)
+    const BOTTLE_DIFF_G_PER_UNIT = 60;   // 每个瓶少排放(g)
+    const TCRE_DEGC_PER_G = 4.5e-19;     // 温度等效
+    const TREE_CO2_G_PER_YEAR = 22000;   // 1棵树每年吸收CO2(g)
+
+    // 格式化成“a × 10ⁿ”形式
+    function formatSciToPower(num) {
+      if (!isFinite(num) || num === 0) return "0";
+      const str = num.toExponential(3);
+      const [a, e] = str.split("e");
+      const exp = parseInt(e, 10);
+      const sup = String(Math.abs(exp)).split("").map(d => "⁰¹²³⁴⁵⁶⁷⁸⁹"[d]).join("");
+      const sign = exp < 0 ? "⁻" : "";
+      return `${a} × 10${sign}${sup}`;
+    }
+
+    function formatTrees(n) {
+      if (!isFinite(n)) return "NaN";
+      if (n >= 1000) return n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+      if (n >= 1) return n.toFixed(2);
+      if (n >= 0.001) return n.toFixed(4);
+      return formatSciToPower(n);
+    }
+
+    function calculate() {
+      const x = Number(document.getElementById('x').value || 0);
+      const y = Number(document.getElementById('y').value || 0);
+      const errEl = document.getElementById('err');
+      const outEl = document.getElementById('out');
+
+      if (x < 0 || y < 0 || isNaN(x) || isNaN(y)) {
+        errEl.style.display = 'block';
+        outEl.style.display = 'none';
+        return;
+      } else {
+        errEl.style.display = 'none';
+      }
+
+      const z = PAPER_DIFF_G_PER_SHEET * x + BOTTLE_DIFF_G_PER_UNIT * y; // g CO2
+      const a = z * TCRE_DEGC_PER_G; // °C
+      const trees = z / TREE_CO2_G_PER_YEAR;
+
+      outEl.innerHTML = `
+        我回收了 <b>${x}</b> 张废纸，<b>${y}</b> 个水瓶，<br/>
+        约等于为地球减少了 <b class="mono">${z.toFixed(1)}</b> g CO₂ 排放。
+        <hr/>
+        按全球均温线性估算，等效为 <b>龙亭区</b> 年平均气温降低：<br/>
+        <b class="mono">${formatSciToPower(a)}</b> °C
+        <hr/>
+        等效种树（每棵树每年吸收 22 kg CO₂）：<br/>
+        ≈ <b class="mono">${formatTrees(trees)}</b> 棵·年
+      `;
+      outEl.style.display = 'block';
+    }
+
+    document.getElementById('calc').addEventListener('click', calculate);
+  </script>
+</body>
+</html>
